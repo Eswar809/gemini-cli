@@ -5,7 +5,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { deleteStoredSession, type Config } from '@google/gemini-cli-core';
+import {
+  deleteStoredSession,
+  OutputFormat,
+  type Config,
+} from '@google/gemini-cli-core';
 import { listSessions, deleteSession } from './sessions.js';
 import { SessionSelector, type SessionInfo } from './sessionUtils.js';
 
@@ -41,6 +45,7 @@ describe('listSessions', () => {
       storage: {
         getProjectTempDir: vi.fn().mockReturnValue('/tmp/test-project'),
       },
+      getOutputFormat: vi.fn().mockReturnValue(OutputFormat.TEXT),
       getSessionId: vi.fn().mockReturnValue('current-session-id'),
     } as unknown as Config;
 
@@ -74,6 +79,44 @@ describe('listSessions', () => {
     expect(mocks.writeToStdout).toHaveBeenCalledWith(
       'No previous sessions found for this project.',
     );
+  });
+
+  it('writes an empty JSON array for a project without sessions', async () => {
+    vi.mocked(mockConfig.getOutputFormat).mockReturnValue(OutputFormat.JSON);
+    mockListSessions.mockResolvedValue([]);
+
+    await listSessions(mockConfig);
+
+    expect(mocks.writeToStdout).toHaveBeenCalledExactlyOnceWith('[]\n');
+  });
+
+  it('writes ordered JSON metadata with the same indices as the text list', async () => {
+    vi.mocked(mockConfig.getOutputFormat).mockReturnValue(OutputFormat.JSON);
+    const first = {
+      id: 'first',
+      startTime: '2026-01-01T00:00:00Z',
+      lastUpdated: '2026-01-03T00:00:00Z',
+      displayName: 'A "quoted" title',
+      isCurrentSession: false,
+    };
+    const second = {
+      ...first,
+      id: 'second',
+      startTime: '2026-01-02T00:00:00Z',
+      isCurrentSession: true,
+    };
+    mockListSessions.mockResolvedValue([
+      second,
+      { ...first, firstUserMessage: 'private prompt' },
+    ]);
+
+    await listSessions(mockConfig);
+
+    expect(mocks.writeToStdout).toHaveBeenCalledOnce();
+    expect(JSON.parse(mocks.writeToStdout.mock.calls[0][0])).toEqual([
+      { ...first, index: 1 },
+      { ...second, index: 2 },
+    ]);
   });
 
   it('should list sessions when sessions are found', async () => {

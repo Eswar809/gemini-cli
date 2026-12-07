@@ -126,6 +126,11 @@ Available sessions for this project (3):
   3. Update documentation (Just now) [abcd1234]
 ```
 
+For scripts, use `gemini --list-sessions --output-format json`. This prints a
+JSON array in the same order as the text list, with the session index, ID,
+display name, timestamps, and current-session flag. An empty project returns
+`[]`.
+
 ### Deleting sessions
 
 You can remove old or unwanted sessions to free up space or declutter your

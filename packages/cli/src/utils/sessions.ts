@@ -7,6 +7,7 @@
 import {
   deleteStoredSession,
   generateSummary,
+  OutputFormat,
   writeToStderr,
   writeToStdout,
   type Config,
@@ -24,6 +25,23 @@ export async function listSessions(config: Config): Promise<void> {
   const sessionSelector = new SessionSelector(config.storage);
   const sessions = await sessionSelector.listSessions();
 
+  sessions.sort(
+    (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
+  );
+
+  if (config.getOutputFormat() === OutputFormat.JSON) {
+    const entries = sessions.map((session, index) => ({
+      index: index + 1,
+      id: session.id,
+      displayName: session.displayName,
+      startTime: session.startTime,
+      lastUpdated: session.lastUpdated,
+      isCurrentSession: session.isCurrentSession,
+    }));
+    writeToStdout(JSON.stringify(entries) + '\n');
+    return;
+  }
+
   if (sessions.length === 0) {
     writeToStdout('No previous sessions found for this project.');
     return;
@@ -33,22 +51,17 @@ export async function listSessions(config: Config): Promise<void> {
     `\nAvailable sessions for this project (${sessions.length}):\n`,
   );
 
-  sessions
-    .sort(
-      (a, b) =>
-        new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
-    )
-    .forEach((session, index) => {
-      const current = session.isCurrentSession ? ', current' : '';
-      const time = formatRelativeTime(session.lastUpdated);
-      const title =
-        session.displayName.length > 100
-          ? session.displayName.slice(0, 97) + '...'
-          : session.displayName;
-      writeToStdout(
-        `  ${index + 1}. ${title} (${time}${current}) [${session.id}]\n`,
-      );
-    });
+  sessions.forEach((session, index) => {
+    const current = session.isCurrentSession ? ', current' : '';
+    const time = formatRelativeTime(session.lastUpdated);
+    const title =
+      session.displayName.length > 100
+        ? session.displayName.slice(0, 97) + '...'
+        : session.displayName;
+    writeToStdout(
+      `  ${index + 1}. ${title} (${time}${current}) [${session.id}]\n`,
+    );
+  });
 }
 
 export async function deleteSession(
